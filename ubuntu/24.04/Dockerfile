@@ -31,18 +31,18 @@ RUN apt remove -y --purge $(dpkg --list "*openipmi*" | grep openipmi | awk '{pri
 RUN mkdir -p /run/systemd; echo docker > /run/systemd/container
 
 RUN apt install -y -f \
-    linux-bluefield=6.8.0.1036.38 \
-    linux-bluefield-headers-6.8.0-1036=6.8.0-1036.41 \
-    linux-bluefield-tools-6.8.0-1036=6.8.0-1036.41 \
-    linux-buildinfo-6.8.0-1036-bluefield=6.8.0-1036.41 \
-    linux-headers-6.8.0-1036-bluefield=6.8.0-1036.41 \
-    linux-headers-bluefield=6.8.0.1036.38 \
-    linux-image-6.8.0-1036-bluefield=6.8.0-1036.41 \
-    linux-image-bluefield=6.8.0.1036.38 \
-    linux-modules-6.8.0-1036-bluefield=6.8.0-1036.41 \
-    linux-modules-extra-6.8.0-1036-bluefield=6.8.0-1036.41 \
-    linux-tools-6.8.0-1036-bluefield=6.8.0-1036.41 \
-    linux-tools-bluefield=6.8.0.1036.38
+    linux-bluefield=6.8.0.1037.39 \
+    linux-bluefield-headers-6.8.0-1037=6.8.0-1037.42 \
+    linux-bluefield-tools-6.8.0-1037=6.8.0-1037.42 \
+    linux-buildinfo-6.8.0-1037-bluefield=6.8.0-1037.42 \
+    linux-headers-6.8.0-1037-bluefield=6.8.0-1037.42 \
+    linux-headers-bluefield=6.8.0.1037.39 \
+    linux-image-6.8.0-1037-bluefield=6.8.0-1037.42 \
+    linux-image-bluefield=6.8.0.1037.39 \
+    linux-modules-6.8.0-1037-bluefield=6.8.0-1037.42 \
+    linux-modules-extra-6.8.0-1037-bluefield=6.8.0-1037.42 \
+    linux-tools-6.8.0-1037-bluefield=6.8.0-1037.42 \
+    linux-tools-bluefield=6.8.0.1037.39
 
 RUN apt-get clean -y && \
     apt-get update -o "Acquire::https::Verify-Peer=false" -y && \

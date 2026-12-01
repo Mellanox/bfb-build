@@ -236,6 +236,9 @@ do
 	done
 done
 
+# liblz4 in the initramfs needs libxxhash.so.0: copy its dependencies too
+copy_file /usr/lib/aarch64-linux-gnu/liblz4.so.1.10.0
+
 for mod in mlxbf_tmfifo dw_mmc dw_mmc-pltfm mmc_block sdhci sdhci-of-dwcmshc nvme-rdma nvme-tcp nvme mlx5_ib mlxfw ib_umad ib_ipoib ib_iser mst_pci mst_pciconf bf3_livefish ipmi_devintf ipmb_host ipmi_ssif i2c-mlxbf nls_ascii nls_iso8859-1 nls_cp437 $ADDON_KERNEL_MODULES
 do
 	copy_module $mod

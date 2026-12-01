@@ -185,8 +185,6 @@ EOF
 	if (lspci -n -d 15b3: | grep -wq 'a2d2'); then
 		# BlueField-1
 		ln -snf snap_rpc_init_bf1.conf /mnt/etc/mlnx_snap/snap_rpc_init.conf
-		# OOB interface does not exist on BlueField-1
-		sed -i -e '/oob_net0/,+1d' /mnt/var/lib/cloud/seed/nocloud-net/network-config
 		packages_to_remove=$(chroot /mnt env PATH=$CHROOT_PATH dpkg -S /lib/firmware/mellanox/{bmc,cec}/* | cut -d: -f1 | tr -s '\n' ' ')
 	elif (lspci -n -d 15b3: | grep -wq 'a2d6'); then
 		# BlueField-2

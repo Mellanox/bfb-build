@@ -334,8 +334,6 @@ EOF
 	if (lspci -n -d 15b3: | grep -wq 'a2d2'); then
 		# BlueField-1
 		ln -snf snap_rpc_init_bf1.conf /mnt/etc/mlnx_snap/snap_rpc_init.conf
-		# OOB interface does not exist on BlueField-1
-		sed -i -e '/oob_net0/,+1d' /mnt/var/lib/cloud/seed/nocloud-net/network-config
 		packages_to_remove=$(chroot /mnt env PATH=$CHROOT_PATH dpkg -S /lib/firmware/mellanox/{bmc,cec}/* | cut -d: -f1 | tr -s '\n' ' ')
 	elif (lspci -n -d 15b3: | grep -wq 'a2d6'); then
 		# BlueField-2
@@ -488,12 +486,38 @@ enable_sfc_hbn()
 	ilog "$(BR_HBN_UPLINKS=${BR_HBN_UPLINKS} BR_HBN_REPS=${BR_HBN_REPS} BR_HBN_SFS=${BR_HBN_SFS} BR_SFC_UPLINKS=${BR_SFC_UPLINKS} BR_SFC_REPS=${BR_SFC_REPS} BR_SFC_SFS=${BR_SFC_SFS} BR_HBN_SFC_PATCH_PORTS=${BR_HBN_SFC_PATCH_PORTS} LINK_PROPAGATION=${LINK_PROPAGATION} ENABLE_BR_SFC=${ENABLE_BR_SFC} ENABLE_BR_SFC_DEFAULT_FLOWS=${ENABLE_BR_SFC_DEFAULT_FLOWS} HUGEPAGE_SIZE=${HUGEPAGE_SIZE} HUGEPAGE_COUNT=${HUGEPAGE_COUNT} CLOUD_OPTION=${CLOUD_OPTION} HBN_PROFILE=${HBN_PROFILE} HBN_CPU_CORE=${HBN_CPU_CORE} HBN_RAM_MEMORY=${HBN_RAM_MEMORY} OVS_CPU_CORE=${OVS_CPU_CORE} chroot /mnt /opt/mellanox/sfc-hbn/install.sh ${ARG_PORT0} ${ARG_PORT1} 2>&1)"
 	NIC_FW_RESET_REQUIRED=1
 
-	# Without CLOUD_OPTION, place oob_net0 into the mgmt VRF so OOB
-	# management traffic is isolated from the data-plane. With
-	# CLOUD_OPTION, drop the unused mgmt VRF device.
+	# Without CLOUD_OPTION, SFC-HBN configures tmfifo_net0, oob_net0 and the
+	# mgmt VRF with its own /etc/systemd/network/25-* files.
+	# systemd-networkd uses the first matching file in lexical order, so the
+	# bf-release defaults for the same interfaces would take precedence.
+	# Remove them so HBN uses its own configuration. With CLOUD_OPTION,
+	# drop the unused mgmt VRF device.
 	if [[ -z "$CLOUD_OPTION" ]]; then
-		if [ -f /mnt/usr/lib/systemd/network/02-oob.network ]; then
-			sed -i '/^\[Network\]/a VRF=mgmt' /mnt/usr/lib/systemd/network/02-oob.network
+		for pair in \
+			25-tmfifo-net0.network:00-tmfifo.network \
+			25-oob-net0.network:02-oob.network \
+			25-mgmt.network:03-mgmt.network \
+			25-mgmt.netdev:03-mgmt.netdev
+		do
+			hbn_file=/mnt/etc/systemd/network/${pair%%:*}
+			bf_file=/mnt/usr/lib/systemd/network/${pair##*:}
+			if [ -e "$hbn_file" ] && [ -e "$bf_file" ]; then
+				ilog "Removing ${bf_file#/mnt}: overridden by SFC-HBN ${hbn_file#/mnt}"
+				/bin/rm -f "$bf_file"
+			fi
+		done
+
+		# BlueField-4: 02-oob.network also attached vlan4040 to oob_net0. It
+		# connects the DPU OS and the host (through nodnic0) to the DPU BMC,
+		# so keep it by extending the HBN oob_net0 configuration with a drop-in.
+		if (lspci -n -d 15b3: | grep -wq 'a2df') && \
+		   [ -e /mnt/etc/systemd/network/25-oob-net0.network ]; then
+			ilog "BlueField-4: attaching vlan4040 to oob_net0 for DPU BMC access"
+			mkdir -p /mnt/etc/systemd/network/25-oob-net0.network.d
+			cat > /mnt/etc/systemd/network/25-oob-net0.network.d/50-vlan4040.conf << EOF
+[Network]
+VLAN=vlan4040
+EOF
 		fi
 	else
 		/bin/rm -f /mnt/usr/lib/systemd/network/03-mgmt.netdev

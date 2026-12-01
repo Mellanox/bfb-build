@@ -178,10 +178,6 @@ sed -i -e "s/^SELINUX=.*/SELINUX=disabled/" /mnt/etc/selinux/config
 
 chmod 600 /mnt/etc/ssh/*
 
-# Enable NetworkManager for ifcfg-enp3s0f0s0 and ifcfg-enp3s0f1s0
-sed -i 's@NM_CONTROLLED="no"@NM_CONTROLLED="yes"@' /mnt/etc/sysconfig/network-scripts/ifcfg-enp3s0f0s0
-sed -i 's@NM_CONTROLLED="no"@NM_CONTROLLED="yes"@' /mnt/etc/sysconfig/network-scripts/ifcfg-enp3s0f1s0
-
 if (lspci -n -d 15b3: | grep -wq 'a2dc'); then
 	# BlueField-3 - remove mlnx-snap
 	chroot /mnt rpm -e mlnx-snap || true

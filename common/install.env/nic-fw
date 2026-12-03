@@ -45,13 +45,27 @@ extract_nic_fw()
 
 is_nic_fw_update_required()
 {
+	local running
+	local provided
+
 	if [ "${FORCE_NIC_FW_UPDATE}" == "yes" ]; then
 		log "INFO: FORCE_NIC_FW_UPDATE is set."
 		return 0
 	fi
 
-	if [ "$(running_nic_fw)" == "$(provided_nic_fw)" ]; then
-		log "INFO: Installed NIC Firmware is the same as provided. Skipping NIC Firmware update."
+	running=$(running_nic_fw)
+	provided=$(provided_nic_fw)
+
+	# Skip only when both versions are known and equal. An empty version
+	# means the query failed (e.g. empty PSID or inaccessible device), so
+	# the update is attempted rather than silently skipped.
+	if [[ -z "$running" || -z "$provided" ]]; then
+		log "WARNING: Cannot compare NIC Firmware versions (running: ${running:-unknown}, provided: ${provided:-unknown}, PSID: ${PSID:-unknown}, device: ${cx_pcidev:-unknown}). Attempting NIC Firmware update."
+		return 0
+	fi
+
+	if [ "$running" == "$provided" ]; then
+		log "INFO: Installed NIC Firmware is the same as provided (${running}). Skipping NIC Firmware update."
 		return 1
 	fi
 	return 0
@@ -123,16 +137,47 @@ fw_update()
 	fi
 }
 
+# Return the device to pass to mlxfwreset.
+# Prefer the MST device. MST may be unavailable, e.g. after "apt upgrade"
+# installed the MST kernel module only for a new kernel that is not running
+# yet. In that case fall back to the PCI device instead of failing the
+# reset capability query.
+fw_reset_dev()
+{
+	local dev
+
+	dev=$(/bin/ls -1 /dev/mst/mt*_pciconf0 2> /dev/null | head -1)
+	if [ -z "$dev" ]; then
+		$CHROOT mst start > /dev/null 2>&1
+		dev=$(/bin/ls -1 /dev/mst/mt*_pciconf0 2> /dev/null | head -1)
+	fi
+	if [ -z "$dev" ]; then
+		dev=$cx_pcidev
+	fi
+	echo "$dev"
+}
+
 fw_reset()
 {
+	local running
+	local reset_dev
+	local query
+
 	if [ $is_nic_mode -eq 1 ]; then
 		log "Run mlxfwreset or system-level reset to load new NIC firmware"
 		return
 	fi
 
-	if ($CHROOT mlxfwreset -d /dev/mst/mt*_pciconf0 q | grep live-Patch | grep -qw "\-Supported"); then
+	reset_dev=$(fw_reset_dev)
+	if [ -z "$reset_dev" ]; then
+		log "INFO: NIC device was not found. Host power cycle is required"
+		return
+	fi
+	ilog "NIC Firmware reset device: $reset_dev"
+
+	if ($CHROOT mlxfwreset -d $reset_dev q 2>&1 | grep live-Patch | grep -qw "\-Supported"); then
 		log "INFO: Live Patch NIC Firmware reset is supported."
-		msg=$($CHROOT mlxfwreset -d /dev/mst/mt*_pciconf0 -y -l 0 r 2>&1)
+		msg=$($CHROOT mlxfwreset -d $reset_dev -y -l 0 r 2>&1)
 		if [ $? -ne 0 ]; then
 			log "ERR Live Patch NIC Firmware reset failed."
 			log "INFO: $msg"
@@ -170,17 +215,27 @@ fw_reset()
 
 	MLXFWRESET_TIMEOUT=${MLXFWRESET_TIMEOUT:-180}
 	SECONDS=0
-	while ! ($CHROOT mlxfwreset -d /dev/mst/mt*_pciconf0 q 2>&1 | grep -w "Driver is the owner" | grep -qw "\-Supported")
+	while true
 	do
+		query=$($CHROOT mlxfwreset -d $reset_dev q 2>&1)
+		if (echo "$query" | grep -w "Driver is the owner" | grep -qw "\-Supported"); then
+			break
+		fi
 		if [ $SECONDS -gt $MLXFWRESET_TIMEOUT ]; then
-			log "INFO: NIC Firmware reset is not supported. Host power cycle is required"
+			if (echo "$query" | grep -qw "Driver is the owner"); then
+				log "INFO: NIC Firmware reset is not supported. Host power cycle is required"
+			else
+				log "INFO: Failed to query NIC Firmware reset capability on $reset_dev. Host power cycle is required"
+			fi
+			ilog "$query"
 			return
 		fi
 		sleep 1
 	done
 
-	if ! ($CHROOT mlxfwreset -d /dev/mst/mt*_pciconf0 q 2>&1 | grep -w "Driver restart and PCI reset" | grep -qw "\-Supported"); then
+	if ! (echo "$query" | grep -w "Driver restart and PCI reset" | grep -qw "\-Supported"); then
 		log "INFO: NIC Firmware reset is not supported. Host power cycle is required"
+		ilog "$query"
 		return
 	fi
 
@@ -193,13 +248,16 @@ fw_reset()
 	# as mlxfwreset will restart the DPU
 	sleep 3
 
-	msg=$($CHROOT mlxfwreset -d /dev/mst/mt*_pciconf0 -y -l 3 --sync 1 r 2>&1)
+	msg=$($CHROOT mlxfwreset -d $reset_dev -y -l 3 --sync 1 r 2>&1)
 	if [ $? -ne 0 ]; then
 		log "ERR NIC Firmware reset failed. Host power cycle is required"
 		log "INFO: $msg"
 	else
 		log "INFO: NIC Firmware reset done"
-		if [ "$(running_nic_fw)" == "${PROVIDED_NIC_FW_VERSION}" ]; then
+		running=$(running_nic_fw)
+		if [ -z "${PROVIDED_NIC_FW_VERSION}" ]; then
+			log "WARNING: NIC Firmware reset done, but the provided NIC FW version is unknown. Running NIC FW: ${running:-unknown}"
+		elif [ "$running" == "${PROVIDED_NIC_FW_VERSION}" ]; then
 			log "INFO: NIC Firmware reset passed. Running NIC FW: ${PROVIDED_NIC_FW_VERSION}"
 		else
 			log "ERR NIC Firmware reset failed. Host power cycle is required"

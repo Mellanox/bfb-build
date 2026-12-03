@@ -81,11 +81,19 @@ update_efi_bootmgr()
 		efivars_mount=1
 	fi
 
-	ilog "$(efibootmgr -c -d $device -p 1 -l '\EFI\anolis\shimaa64.efi' -L $distro 2>&1)"
+	local out rc=0
+	out=$(efibootmgr -c -d $device -p 1 -l '\EFI\anolis\shimaa64.efi' -L $distro 2>&1)
+	rc=$?
+	ilog "$out"
+	if [ $rc -ne 0 ] || ! grep -qE "^Boot[0-9A-F]{4}\* $distro" <<< "$out"; then
+		log "ERROR: Failed to add $distro boot entry (efibootmgr rc=$rc)"
+		rc=1
+	fi
 
 	if [ $efivars_mount -eq 1 ]; then
 		umount /sys/firmware/efi/efivars
 	fi
+	return $rc
 }
 
 configure_grub()

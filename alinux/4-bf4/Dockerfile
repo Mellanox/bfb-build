@@ -49,6 +49,7 @@ RUN dnf -y install systemd && \
         kubernetes-cni \
         libvirt \
         libbsd \
+        libbsd-devel \
         lm_sensors \
         lm_sensors-sensord \
         lsof \

@@ -15,8 +15,20 @@ RUN echo "install_weak_deps=False" >> /etc/dnf/dnf.conf && \
     dnf config-manager --set-enabled alinux4-devel
 
 RUN dnf -y install systemd && \
-    dnf  --allowerasing -y group install Core && \
-    dnf  -y install \
+    dnf  --exclude='kernel-*' --allowerasing -y group install Core && \
+    # install the exact kernel DOCA's modules are built for, alone and first: in one
+    # transaction with DOCA, dnf also adds the newest kernel of the kernel repo for
+    # packages that need just "a kernel" (two kernels then end up in the image)
+    KREQ=$(dnf -q repoquery --requires doca-runtime-kernel mlnx-ofa_kernel-modules 2>/dev/null | \
+           grep -E '^kernel(-64k)?(-uname-r)? = ' | head -1) && \
+    echo "DOCA kernel: $KREQ" && [ -n "$KREQ" ] && \
+    dnf  -y install "$KREQ" && \
+    dnf  --exclude='kernel' --exclude='kernel-64k' --exclude='kernel-core*' \
+         --exclude='kernel-64k-core*' --exclude='kernel-modules*' --exclude='kernel-64k-modules*' \
+         -y install doca-runtime-kernel mlnx-ofa_kernel-modules && \
+    dnf  --exclude='kernel' --exclude='kernel-64k' --exclude='kernel-core*' \
+         --exclude='kernel-64k-core*' --exclude='kernel-modules*' --exclude='kernel-64k-modules*' \
+         -y install \
         kernel-headers \
         acpid \
         audit \
@@ -49,6 +61,7 @@ RUN dnf -y install systemd && \
         kubernetes-cni \
         libvirt \
         libbsd \
+        libbsd-devel \
         lm_sensors \
         lm_sensors-sensord \
         lsof \
@@ -120,3 +133,8 @@ RUN systemctl disable bfvcheck || true
 RUN  printf 'datasource_list: [ NoCloud, None ]\n' > /etc/cloud/cloud.cfg.d/99-nvidia-bf-datasource.cfg
 
 RUN rm -f /usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf
+
+# verify exactly one kernel is installed: create_bfb and install.sh pick the first
+# /lib/modules entry
+RUN echo "Kernels present:"; ls -1 /lib/modules/ && \
+    [ "$(ls -1 /lib/modules/ | wc -l)" -eq 1 ]

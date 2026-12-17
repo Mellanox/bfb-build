@@ -1,0 +1,6 @@
+[kernel-64k]
+name=alinux4 kernel-64k repo
+baseurl=https://mirrors.aliyun.com/alinux/4/kernel-64k/aarch64/os/
+enabled=1
+gpgcheck=0
+priority=1

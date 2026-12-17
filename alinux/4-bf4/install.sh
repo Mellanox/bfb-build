@@ -71,7 +71,9 @@ configure_grub()
 	configure_default_grub
 
 	find /mnt/boot/loader/entries/ -type f -name "*.conf" -exec sed -i 's/\/boot//g' {} +
-	ilog "$(chroot /mnt grub2-mkconfig -o /boot/efi/EFI/alinux/grub.cfg 2>&1)"
+	# grub2 >= 2.12-27.4 keeps the BLS options from the image build (the cloud
+	# image root=UUID, no hvc0 console) unless asked to apply GRUB_CMDLINE_LINUX
+	ilog "$(chroot /mnt grub2-mkconfig --update-bls-cmdline -o /boot/efi/EFI/alinux/grub.cfg 2>&1)"
 	if [[ ! -e /mnt/boot/efi/EFI/alinux/grubenv && -e /mnt/boot/grub2/grubenv ]]; then
 		cp /mnt/boot/grub2/grubenv /mnt/boot/efi/EFI/alinux/
 	fi

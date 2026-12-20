@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://repo.openve.cn/
+Suites: lyra
+Components: main
+Signed-By: /usr/share/keyrings/velinux-archive-keyring.gpg

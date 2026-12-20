@@ -1,0 +1,14 @@
+Package: *
+Pin: origin ""
+Pin-Priority: 999
+Explanation: Always prefer packages from local repo because we have packages that may ovewrite system packages or be lower version.
+
+Package: *
+Pin: release o=Nvidia, l=DOCA
+Pin-Priority: 998
+Explanation: Always prefer packages from Nvidia DOCA repo because we have packages that may ovewrite system packages or be lower version.
+
+Package: *openvswitch*
+Pin: origin "repo.openve.cn"
+Pin-Priority: -1
+Explanation: DOCA repo provides openvswitch that conflicts with the veLinux one

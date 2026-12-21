@@ -1,0 +1,109 @@
+#!/bin/bash -e
+###############################################################################
+#
+# Copyright 2026 NVIDIA Corporation
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of
+# this software and associated documentation files (the "Software"), to deal in
+# the Software without restriction, including without limitation the rights to
+# use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+# the Software, and to permit persons to whom the Software is furnished to do so,
+# subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+# FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+# COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+# IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+# CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+###############################################################################
+cd ${0%*/*}
+
+if [ ! -e Dockerfile ]; then
+	echo "ERROR: Dockerfile is missing."
+	exit 1
+fi
+
+if ! (which docker > /dev/null 2>&1); then
+	echo "docker is required to build ISO"
+	exit 1
+fi
+
+DISTRO="velinux"
+DISTRO_DISPLAY_NAME="velinux"
+DISTRO_VERSION="2"
+RELEASE_DIR_SUFFIX=${RELEASE_DIR_SUFFIX:-""}
+ARCH=${ARCH:-"arm64-dpu"}
+LEAVE_CONTAINER=${LEAVE_CONTAINER:-"no"}
+
+DOCA_REPO_URL=${DOCA_REPO_URL:-"https://linux.mellanox.com/public/repo/doca/3.3.0-bf4-dev-drop12/velinux2-bf4/arm64-dpu/"}
+
+if [ -z "$DOCKER_IMAGE_URL" ]; then
+	cat << EOF2
+ERROR: DOCKER_IMAGE_URL is required.
+
+Set DOCKER_IMAGE_URL to the aarch64 veLinux 2 ("lyra") base container image used as FROM in
+the Dockerfile. It must ship the veLinux archive keyring
+(/usr/share/keyrings/velinux-archive-keyring.gpg), used by repos/velinux.sources.
+
+Example:
+  DOCKER_IMAGE_URL=/path/to/velinux:2 ./bfb-build velinux 2-bf4
+EOF2
+	exit 1
+fi
+
+WDIR=/tmp/${DISTRO}${DISTRO_VERSION}.$$
+
+mkdir -p $WDIR
+
+cp -a \
+	Dockerfile \
+	create_bfb \
+	install.sh \
+	repos \
+	10-mlx-console-messages.conf \
+	apt-preferences \
+	../../common-bf4/tools/qemu-aarch64-static \
+	$WDIR
+
+cp -a ../../common-bf4/install.env $WDIR
+
+cd $WDIR
+
+echo "deb [trusted=yes] $DOCA_REPO_URL ./" > $WDIR/repos/00.doca.list
+
+docker_image=bfb_runtime_${DISTRO,,}${DISTRO_VERSION,,}
+
+docker rm -f BlueField_OS_${DISTRO}_${DISTRO_VERSION} 2> /dev/null || true
+
+docker build -t ${docker_image} \
+	--build-arg DOCKER_IMAGE_URL=${DOCKER_IMAGE_URL} \
+	-f Dockerfile .
+
+DOCKER_RUN_PARAMS="--privileged -e container=docker \
+	-v $PWD:/workspace \
+	--name BlueField_OS_${DISTRO}_${DISTRO_VERSION} \
+	--mount type=bind,source=/dev,target=/dev \
+	--mount type=bind,source=/sys,target=/sys \
+	--mount type=bind,source=/proc,target=/proc"
+
+if [ "X${LEAVE_CONTAINER}" == "Xyes" ]; then
+	DOCKER_RUN_PARAMS="-d -it ${DOCKER_RUN_PARAMS}"
+	docker_id=$(docker run ${DOCKER_RUN_PARAMS} \
+		${docker_image} /bin/bash)
+	docker exec -it ${docker_id} /bin/bash -x /root/workspace/create_bfb
+else
+	DOCKER_RUN_PARAMS="-t --rm ${DOCKER_RUN_PARAMS}"
+	docker run ${DOCKER_RUN_PARAMS} \
+		${docker_image} /bin/bash -x /root/workspace/create_bfb
+fi
+
+readlink -f *.iso
+
+if [ "X${LEAVE_CONTAINER}" == "Xyes" ]; then
+	echo "Container name: BlueField_OS_${DISTRO}_${DISTRO_VERSION} id: ${docker_id}"
+fi

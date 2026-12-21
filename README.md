@@ -9,11 +9,10 @@ Make sure you have the latest version of docker installed on your server!
 To install docker on your x86_64 or aarch64 server please refer to https://docs.docker.com/get-docker/
 Note: It is expected that these docker images will run faster on ARM (aarch64) server (without qemu)
 
-In case of using x86_64 server qemu-user-static using will be installed by:
-  $ docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
-  See more info under: https://github.com/multiarch/qemu-user-static
-
-- This step is required to prevent a segmentation fault in QEMU.
+On an x86_64 server the aarch64 container runs under qemu: bfb-build registers a
+current qemu for aarch64 with:
+  $ docker run --rm --privileged tonistiigi/binfmt --install arm64
+  See more info under: https://github.com/tonistiigi/binfmt
 
 ```
 
@@ -227,14 +226,17 @@ https://askubuntu.com/questions/1408090/cannot-run-apt-update-on-ubuntu-22-docke
 ```
 
 ```
-bfb-build fails due to qemu issue:
-  Error:
-  qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+Building on an x86_64 server: the build completes but the image does not install
+(e.g. the BlueField reboots in a loop during installation), and the build log has
   Segmentation fault (core dumped)
 
-  As a workaround to the issues above install qemu-user-static package using:
-  $ docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
-  See more info under: https://github.com/multiarch/qemu-user-static
+  An old qemu crashed during the build. bfb-build replaces the registered
+  aarch64 emulator with a current one; if you build the image another way,
+  register it yourself before building:
+  $ docker run --rm --privileged tonistiigi/binfmt --uninstall qemu-aarch64,qemu-arm64
+  $ docker run --rm --privileged tonistiigi/binfmt --install arm64
+  Check that "flags:" in /proc/sys/fs/binfmt_misc/qemu-aarch64 contains F, then
+  rebuild and make sure the build log has no "Segmentation fault".
 ```
 
 **Additional information**

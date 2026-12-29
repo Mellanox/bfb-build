@@ -14,6 +14,7 @@ OOB_IP=${OOB_IP:-"192.168.240.2"}
 OOB_NETPREFIX=${OOB_NETPREFIX:-"29"}
 BMC_IP_TIMEOUT=${BMC_IP_TIMEOUT:-60}
 BMC_TASK_TIMEOUT=${BMC_TASK_TIMEOUT:-"1800"}
+BMC_HTTPS_READY_TIMEOUT=${BMC_HTTPS_READY_TIMEOUT:-300}
 UPDATE_BMC_FW=${UPDATE_BMC_FW:-"yes"}
 BMC_REBOOT=${BMC_REBOOT:-"no"}
 CEC_REBOOT=${CEC_REBOOT:-"no"}
@@ -140,10 +141,29 @@ wait_for_bmc_ip()
                 rlog "ERR Failed to access BMC"
                 ilog "- ERROR: Failed to access $BMC_IP after $SECONDS sec."
                 RC=$((RC+1))
+                return 1
             fi
         fi
     done
     sleep 60
+}
+
+wait_for_bmc_https()
+{
+	local max_sec=${BMC_HTTPS_READY_TIMEOUT:-300}
+	SECONDS=0
+	ilog "Waiting for BMC Redfish HTTPS at https://${BMC_IP}/redfish/v1/ (up to ${max_sec}s)..."
+	while [ $SECONDS -lt $max_sec ]; do
+		if curl -sSk --connect-timeout 5 --max-time 25 -o /dev/null "https://${BMC_IP}/redfish/v1/"; then
+			ilog "BMC HTTPS/Redfish is reachable after ${SECONDS}s"
+			return 0
+		fi
+		sleep 5
+	done
+	rlog "ERR BMC HTTPS/Redfish not ready after ${max_sec}s"
+	ilog "- ERROR: https://${BMC_IP}:443 did not accept connections in time after BMC reboot"
+	RC=$((RC+1))
+	return 1
 }
 
 create_vlan()
@@ -596,6 +616,11 @@ update_cec_fw()
 			status=$(echo $output | jq '."@Message.ExtendedInfo"[0].Message')
 			if [ "$status" == "\"The request completed successfully."\" ]; then
 				log "INFO: CEC firmware was updated to ${CEC_IMAGE_VERSION}."
+				ilog "Waiting for BMC to recover after CEC/ERoT reset..."
+				sleep 10
+				wait_for_bmc_ip
+				wait_for_bmc_https
+				get_bmc_token
 			else
 				rc=1
 				rlog "ERR Failed to reset CEC"
@@ -620,6 +645,7 @@ bmc_reboot()
 	curl -sSk -H "X-Auth-Token: $BMC_TOKEN" -H "Content-Type: application/json" -X POST https://${BMC_IP}/redfish/v1/Managers/Bluefield_BMC/Actions/Manager.Reset -d '{"ResetType":"GracefulRestart"}'
 	sleep 10
 	wait_for_bmc_ip
+	wait_for_bmc_https
 }
 
 bmc_reboot_from_dpu()

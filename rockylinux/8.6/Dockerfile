@@ -137,7 +137,7 @@ RUN sed -i '/mirrorlist=.*/d;s/#baseurl/baseurl/g;s/$releasever/8.6/g' /etc/yum.
     dnf -y clean all && \
     rm -rf /var/cache/* /etc/machine-id /etc/yum/vars/infra /etc/BUILDTIME /root/anaconda-post.log /root/*.cfg && \
     truncate -s0 /etc/machine-id && \
-    update-pciids
+    (update-pciids || true)
 
 # Manage services
 RUN systemctl enable mlx_ipmid.service || true

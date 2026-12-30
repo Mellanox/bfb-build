@@ -22,6 +22,8 @@ RUN rpm -ihv --force bootimages/mlxbf-bootimages-*.aarch64.rpm || true
 RUN echo 'excludepkgs=OpenIPMI libreswan' >> /etc/dnf/dnf.conf && \
     dnf -y clean all && \
 	dnf --setopt='tsflags=noscripts' -y autoremove 'kernel*' && rm -rf /lib/modules/* && \
+	dnf -y install python3-dnf-plugin-versionlock && \
+	dnf -y install https://repo.ctyun.cn/hostos/ctyunos-23.01/update/aarch64/Packages/kernel-5.10.0-136.12.0.94/kernel-5.10.0-136.12.0.94.ctl3.aarch64.rpm && dnf versionlock kernel-5.10.0-136.12.0.94.ctl3 && \
     dnf -y install python3-dnf-plugin-versionlock && \
     dnf -y install kernel-5.10.0-136.12.0.94.ctl3 && dnf versionlock kernel-5.10.0-136.12.0.94.ctl3 && \
     dnf --exclude='mlxbf-bootimages*' -y update && \
@@ -60,7 +62,7 @@ RUN echo 'excludepkgs=OpenIPMI libreswan' >> /etc/dnf/dnf.conf && \
         lsof \
         ltrace \
         lvm2 \
-        https://www.rpmfind.net/linux/opensuse/distribution/leap/15.5/repo/oss/aarch64/mmc-utils-0.1+git.20220208-bp155.1.12.aarch64.rpm \
+        https://download.opensuse.org/distribution/leap/15.5/repo/oss/aarch64/mmc-utils-0.1+git.20220208-bp155.1.12.aarch64.rpm \
         mstflint \
         net-tools \
         NetworkManager \
@@ -118,7 +120,7 @@ RUN echo 'excludepkgs=OpenIPMI libreswan' >> /etc/dnf/dnf.conf && \
     dnf -y clean all && \
     rm -rf /var/cache/* && \
     truncate -s0 /etc/machine-id && \
-    update-pciids
+    (update-pciids || true)
 
 # Manage services
 RUN systemctl enable mlx_ipmid.service || true

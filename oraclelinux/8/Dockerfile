@@ -60,8 +60,8 @@ RUN echo 'excludepkgs=OpenIPMI' >> /etc/dnf/dnf.conf && \
         kexec-tools \
         kernel-rpm-macros \
         kmod \
-        kubeadm \
-        kubelet \
+        kubeadm-1.34.1 \
+        kubelet-1.34.1 \
         kubernetes-cni \
         libbsd \
         libibverbs \

@@ -68,6 +68,8 @@ RUN echo 'excludepkgs=OpenIPMI strongswan*el9' >> /etc/dnf/dnf.conf && \
         kubernetes-cni \
         libguestfs-tools \
         libvirt \
+        libbsd \
+        libbsd-devel \
         lm_sensors \
         lm_sensors-sensord \
         lsof \
@@ -124,7 +126,7 @@ RUN echo 'excludepkgs=OpenIPMI strongswan*el9' >> /etc/dnf/dnf.conf && \
     dnf -y clean all && \
     rm -rf /etc/machine-id /root/anaconda-post.log /root/*.cfg && \
     truncate -s0 /etc/machine-id && \
-    update-pciids && \
+    (update-pciids || true) && \
     echo "PasswordAuthentication yes" >> /etc/ssh/sshd_config && \
     echo "PermitRootLogin yes" >> /etc/ssh/sshd_config
 

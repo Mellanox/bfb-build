@@ -356,6 +356,11 @@ fi
 				# Set ENABLE_DDR5600 to False
 				ilog "Setting SYS_ENABLE_DDR5600=${SYS_ENABLE_DDR5600}"
 				echo SYS_ENABLE_DDR5600=${SYS_ENABLE_DDR5600} >> /etc/bf.cfg
+				# Create /boot/efi/DisableDdr5600 for ATF/UEFI to pickup on the first boot
+				if [ "${SYS_ENABLE_DDR5600}" == "FALSE" ]; then
+					ilog "Creating /boot/efi/DisableDdr5600"
+					touch /mnt/boot/efi/DisableDdr5600
+				fi
 			fi
 		fi
 	fi

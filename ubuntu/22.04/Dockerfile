@@ -31,19 +31,19 @@ RUN apt remove -y --purge $(dpkg --list "*openipmi*" | grep openipmi | awk '{pri
 RUN mkdir -p /run/systemd; echo docker > /run/systemd/container
 
 RUN apt install -y -f \
-	linux-bluefield=5.15.0.1096.98 \
-	linux-bluefield-cloud-tools-common=5.15.0-1096.98 \
-	linux-bluefield-headers-5.15.0-1096=5.15.0-1096.98 \
-	linux-bluefield-tools-5.15.0-1096=5.15.0-1096.98 \
-	linux-buildinfo-5.15.0-1096-bluefield=5.15.0-1096.98 \
-	linux-headers-5.15.0-1096-bluefield=5.15.0-1096.98 \
-	linux-headers-bluefield=5.15.0.1096.98 \
-	linux-image-5.15.0-1096-bluefield=5.15.0-1096.98 \
-	linux-image-bluefield=5.15.0.1096.98 \
-	linux-modules-5.15.0-1096-bluefield=5.15.0-1096.98 \
-	linux-modules-extra-5.15.0-1096-bluefield=5.15.0-1096.98 \
-	linux-tools-5.15.0-1096-bluefield=5.15.0-1096.98 \
-	linux-tools-bluefield=5.15.0.1096.98
+	linux-bluefield=5.15.0.1109.109 \
+	linux-bluefield-cloud-tools-common=5.15.0-1109.111 \
+	linux-bluefield-headers-5.15.0-1109=5.15.0-1109.111 \
+	linux-bluefield-tools-5.15.0-1109=5.15.0-1109.111 \
+	linux-buildinfo-5.15.0-1109-bluefield=5.15.0-1109.111 \
+	linux-headers-5.15.0-1109-bluefield=5.15.0-1109.111 \
+	linux-headers-bluefield=5.15.0.1109.109 \
+	linux-image-5.15.0-1109-bluefield=5.15.0-1109.111 \
+	linux-image-bluefield=5.15.0.1109.109 \
+	linux-modules-5.15.0-1109-bluefield=5.15.0-1109.111 \
+	linux-modules-extra-5.15.0-1109-bluefield=5.15.0-1109.111 \
+	linux-tools-5.15.0-1109-bluefield=5.15.0-1109.111 \
+	linux-tools-bluefield=5.15.0.1109.109
 
 RUN apt-get clean -y && \
     apt-get update -o "Acquire::https::Verify-Peer=false" -y && \
@@ -105,7 +105,6 @@ RUN apt-get clean -y && \
         lldpd \
         lm-sensors \
         lzma \
-        mmc-utils \
         mstflint \
         net-tools \
         network-manager \
@@ -164,7 +163,7 @@ RUN apt-get clean -y && \
     sed -i -e "s@'gnulinux-simple-\$boot_device_id'@'gnulinux-simple-\$boot_device_id' --unrestricted@" -e "s@'gnulinux-\$version-\$type-\$boot_device_id'@'gnulinux-\$version-\$type-\$boot_device_id' --users ''@" /etc/grub.d/10_linux && \
     sed -i -e "s/FORCE_MODE=.*/FORCE_MODE=yes/" /etc/infiniband/openib.conf && \
     sed -i -r -e "s/^(MACAddressPolicy.*)/# \1/" /usr/lib/systemd/network/99-default.link && \
-    update-pciids && \
+    (update-pciids || true) && \
     update-alternatives --install /usr/bin/python python /usr/bin/python3.10 1
 
 # Manage system services

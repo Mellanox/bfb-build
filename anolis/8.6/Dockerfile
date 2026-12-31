@@ -136,7 +136,7 @@ RUN echo 'excludepkgs=OpenIPMI,anolis-release*,anolis-repos*,anolis-gpg-keys*' >
     dnf -y clean all && \
     rm -rf /var/cache/* && \
     truncate -s0 /etc/machine-id && \
-    update-pciids
+    (update-pciids || true)
 
 # Manage services
 RUN systemctl enable mlx_ipmid.service || true
@@ -145,5 +145,6 @@ RUN systemctl enable mst || true
 RUN systemctl enable mlnx_snap.service || true
 RUN systemctl disable kubelet || true
 RUN systemctl disable containerd || true
+RUN systemctl disable lm_sensors || true
 
 RUN sed -i -E "s/(_unsigned|_prod|_dev)/_@IMAGE_TYPE@@CUSTOM_VERSION@/;" /etc/mlnx-release

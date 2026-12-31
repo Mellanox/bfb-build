@@ -29,7 +29,7 @@ RUN echo 'excludepkgs=OpenIPMI network-scripts-openvswitch' >> /etc/dnf/dnf.conf
         audit \
         chrony \
         containerd.io \
-        cri-tools \
+        'cri-tools >= 1.30' \
         cryptsetup \
         curl \
         dosfstools \
@@ -48,6 +48,7 @@ RUN echo 'excludepkgs=OpenIPMI network-scripts-openvswitch' >> /etc/dnf/dnf.conf
         iproute-tc \
         jq \
         kexec-tools \
+        kubeadm \
         kubelet \
         kubernetes-cni \
         libguestfs-tools \
@@ -57,7 +58,7 @@ RUN echo 'excludepkgs=OpenIPMI network-scripts-openvswitch' >> /etc/dnf/dnf.conf
         lsof \
         ltrace \
         lvm2 \
-        https://www.rpmfind.net/linux/opensuse/distribution/leap/15.5/repo/oss/aarch64/mmc-utils-0.1+git.20220208-bp155.1.12.aarch64.rpm \
+        https://download.opensuse.org/distribution/leap/15.5/repo/oss/aarch64/mmc-utils-0.1+git.20220208-bp155.1.12.aarch64.rpm \
         mstflint \
         net-tools \
         NetworkManager \
@@ -108,7 +109,7 @@ RUN echo 'excludepkgs=OpenIPMI network-scripts-openvswitch' >> /etc/dnf/dnf.conf
     dnf -y clean all && \
     rm -rf /var/cache/* && \
     truncate -s0 /etc/machine-id && \
-    update-pciids
+    (update-pciids || true)
 #Fix version kernel
 RUN dnf install -y dnf-plugin-versionlock
 RUN dnf versionlock add kernel-5.10.0-224.0.0.127.oe2203sp3.aarch64
